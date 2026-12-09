@@ -55,12 +55,12 @@ const FIELDS={pwd:['Identifiant / e-mail','Mot de passe','Site web'],acc:['Ident
 const $=s=>document.querySelector(s),app=$('#app'),enc=new TextEncoder(),dec=new TextDecoder();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let key=null,salt=null,V={items:[],name:'',updated:0},cfg=Object.assign({url:'https://pnmllblrteksuvalgydl.supabase.co',key:'sb_publishable_WfXEnehIa9utbHhHJlAgxQ_stUe3ylE'},JSON.parse(localStorage.cfg||'{}')),view='home',arg=null,lockT=null,q='';
-const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const b64=a=>{const u=new Uint8Array(a);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)},ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._);t._=setTimeout(()=>t.style.display='none',1800)}
 async function derive(pw,s){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:310000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
 async function seal(){const iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(V)));return JSON.stringify({v:1,s:b64(salt),iv:b64(iv),c:b64(c),u:V.updated})}
 async function open_(blob,pw){const o=JSON.parse(blob);const s=ub64(o.s);const k=await derive(pw,s);const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},k,ub64(o.c));return{k,s,v:JSON.parse(dec.decode(p))}}
-async function save(){V.updated=Date.now();const b=await seal();localStorage.vault=b;sync(b)}
+async function save(){V.updated=Date.now();let b;try{b=await seal();localStorage.vault=b}catch(e){toast('Erreur d’enregistrement !');throw e}sync(b)}
 /* ---- Supabase (données déjà chiffrées côté téléphone) ---- */
 let sess=JSON.parse(localStorage.sess||'null');
 async function sb(path,opt={}){const h={apikey:cfg.key,'Content-Type':'application/json',...(opt.h||{})};if(sess&&!opt.noAuth)h.Authorization='Bearer '+sess.access_token;const r=await fetch(cfg.url.replace(/\/$/,'')+path,{method:opt.m||'GET',headers:h,body:opt.b?JSON.stringify(opt.b):undefined});const t=await r.text();const j=t?JSON.parse(t):null;if(!r.ok)throw new Error(j?.msg||j?.error_description||j?.message||r.status);return j}
@@ -170,7 +170,7 @@ if($('#sy'))$('#sy').onclick=async()=>{await sync(localStorage.vault);toast('Syn
 $('#ch').onclick=async()=>{try{await open_(localStorage.vault,$('#o').value)}catch{return toast('Mot de passe actuel incorrect')}const n=$('#n1').value;if(n.length<10||n!==$('#n2').value)return toast('Nouveau mot de passe invalide');if(sess){try{await refresh();await sb('/auth/v1/user',{m:'PUT',b:{password:await authPw(sess.user.email,n)}})}catch{return toast('Connexion requise pour changer')}}salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(n,salt);await save();toast('Mot de passe changé')};
 $('#csv').onchange=async e=>{const f=e.target.files[0];if(!f)return;const rows=parseCSV(await f.text());const h=rows.shift().map(x=>x.trim().toLowerCase());const ix=k=>h.indexOf(k);let n=0,d=0;const seen=new Set(V.items.map(i=>(i.url||'')+'|'+(i.login||'')));
 for(const r of rows){const url=r[ix('url')]||'',user=r[ix('username')]||'',pw=r[ix('password')]||'';if(!pw&&!user)continue;const key=url+'|'+user;if(seen.has(key)){d++;continue}seen.add(key);const name=platName(r[ix('name')]||url);V.items.push({id:crypto.randomUUID(),cat:'pwd',platform:name,title:user?name+' – '+user:name,login:user,username:'',secret:pw,url,note:r[ix('note')]||'',tag:'',fav:false,mod:Date.now()});n++}
-await save();e.target.value='';toast(n+' importé(s), '+d+' doublon(s) ignoré(s)')};
+try{await save()}catch(x){V.items.splice(V.items.length-n,n);return toast('Erreur : import annulé')}e.target.value='';toast(n+' importé(s), '+d+' doublon(s) ignoré(s)')};
 $('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.vault],{type:'application/json'}));a.download='myvault-sauvegarde.json';a.click()}}
 function renderCloud(restore){$('#nav').classList.toggle('hid',restore);app.innerHTML=`<div class="top"><button class="ico" id="bk">‹</button><h2 style="flex:1">Supabase</h2></div>
 <div class="card"><div class="lab">URL du projet</div><input id="u" value="${esc(cfg.url||'')}" placeholder="https://xxxx.supabase.co"><div class="lab">Clé publique (anon)</div><input id="k" value="${esc(cfg.key||'')}"></div>

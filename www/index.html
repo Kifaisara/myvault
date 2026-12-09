@@ -72,7 +72,7 @@ async function sync(b){if(!sess||!cfg.url)return;try{await refresh();await sb('/
 /* ---- verrouillage ---- */
 function arm(){clearTimeout(lockT);lockT=setTimeout(lock,(cfg.lock||3)*60000)}
 ['click','keydown','touchstart'].forEach(e=>addEventListener(e,()=>key&&arm()));
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&key)lockT=setTimeout(lock,30000)});
+let hidAt=0;document.addEventListener('visibilitychange',()=>{if(!key)return;if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>(cfg.lock||3)*60000)lock();else arm()});
 function lock(){key=null;V={items:[]};$('#nav').classList.add('hid');renderLock()}
 function gen(n=20){const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*?-_';const r=crypto.getRandomValues(new Uint32Array(n));return[...r].map(x=>a[x%a.length]).join('')}
 function strength(p){let s=0;if(p.length>=12)s++;if(p.length>=16)s++;if(/[a-z]/.test(p)&&/[A-Z]/.test(p))s++;if(/\d/.test(p))s++;if(/[^\w]/.test(p))s++;return s}
@@ -130,7 +130,7 @@ app.innerHTML=`<h2>Sécurité</h2><div class="card"><b>${p.length}</b> mots de p
 ${weak.length?'<h3>Faibles</h3>'+rows(weak):''}${dup.length?'<h3>Réutilisés</h3>'+rows(dup):''}
 <div class="card"><b>Générateur</b><div class="pw"><input id="g" readonly value="${gen()}"><button class="ghost" onclick="$('#g').value=gen()">🎲</button><button class="ghost" onclick="copy($('#g').value)">⧉</button></div></div>
 <div class="card"><b>Verrouillage auto</b><select id="lk">${[1,3,5,10].map(n=>`<option ${cfg.lock==n?'selected':''} value="${n}">${n} min</option>`).join('')}</select></div>`;
-$('#lk').onchange=e=>{cfg.lock=+e.target.value;localStorage.cfg=JSON.stringify(cfg)}}
+$('#lk').onchange=e=>{cfg.lock=+e.target.value;localStorage.cfg=JSON.stringify(cfg);arm();toast('Verrouillage : '+cfg.lock+' min')}}
 function prof(){app.innerHTML=`<h2>Profil</h2><div class="card"><div class="lab">Prénom</div><input id="nm" value="${esc(V.name)}"><button class="btn" id="sn">Enregistrer</button></div>
 <div class="card"><b>Synchronisation Supabase</b><p class="mut">${sess?'Connecté : '+esc(sess.user.email)+(localStorage.lastSync?' · dernière synchro '+new Date(+localStorage.lastSync).toLocaleString('fr-FR'):''):'Non connecté'}</p><button class="ghost" style="width:100%" onclick="go('cloud')">${sess?'Gérer':'Configurer'}</button>${sess?'<button class="btn" id="sy">Synchroniser maintenant</button>':''}</div>
 <div class="card"><b>Changer le mot de passe maître</b><input id="o" type="password" placeholder="Actuel"><input id="n1" type="password" placeholder="Nouveau (10+)"><input id="n2" type="password" placeholder="Confirmer"><button class="btn" id="ch">Changer</button></div>

@@ -77,16 +77,21 @@ function gen(n=20){const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz234
 function strength(p){let s=0;if(p.length>=12)s++;if(p.length>=16)s++;if(/[a-z]/.test(p)&&/[A-Z]/.test(p))s++;if(/\d/.test(p))s++;if(/[^\w]/.test(p))s++;return s}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copié ✔');setTimeout(()=>navigator.clipboard.writeText('').catch(()=>{}),30000)}catch{toast('Copie impossible')}}
 /* ---- écrans ---- */
-function renderLock(){const has=!!localStorage.vault;app.innerHTML=`<div style="text-align:center;margin-top:12vh"><div class="logo" style="justify-content:center"><div class="shield">🔒</div>My<b>Vault</b></div><p class="mut">Mon coffre-fort numérique personnel</p></div>
+function renderLogin(){app.innerHTML=`<div style="text-align:center;margin-top:12vh"><div class="logo" style="justify-content:center"><div class="shield">🔒</div>My<b>Vault</b></div><p class="mut">Mon coffre-fort numérique personnel</p></div>
+<div class="card"><h2>Connexion</h2><input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="pp" type="password" placeholder="Mot de passe du compte" autocomplete="current-password"><input id="pw" type="password" placeholder="Mot de passe maître du coffre"><p id="er" class="red"></p><button class="btn" id="go">Se connecter</button></div>
+<button class="ghost" style="width:100%" id="nw">Créer un nouveau coffre</button>`;
+$('#nw').onclick=()=>{localStorage.newVault=1;renderLock()};
+$('#go').onclick=async()=>{const b=$('#go');b.disabled=true;b.textContent='Connexion…';try{await login($('#em').value.trim(),$('#pp').value,false);const r=await pull();if(!r)throw new Error('Aucun coffre en ligne : synchronisez d’abord depuis le PC');const o=await open_(r,$('#pw').value);localStorage.vault=r;key=o.k;salt=o.s;V=o.v;$('#nav').classList.remove('hid');arm();go('home')}catch(e){$('#er').textContent=e.name==='OperationError'?'Mot de passe maître incorrect':(/invalid/i.test(e.message)?'E-mail ou mot de passe incorrect':e.message);b.disabled=false;b.textContent='Se connecter'}}}
+function renderLock(){const has=!!localStorage.vault;if(!has&&!localStorage.newVault)return renderLogin();app.innerHTML=`<div style="text-align:center;margin-top:12vh"><div class="logo" style="justify-content:center"><div class="shield">🔒</div>My<b>Vault</b></div><p class="mut">Mon coffre-fort numérique personnel</p></div>
 <div class="card">${has?'<h2>Déverrouiller</h2>':'<h2>Créer votre coffre</h2><p class="mut">Ce mot de passe maître chiffre tout. Il n’est envoyé nulle part et ne peut pas être récupéré.</p><input id="nm" placeholder="Votre prénom">'}
 <input id="pw" type="password" placeholder="Mot de passe maître" autocomplete="current-password">${has?'':'<input id="pw2" type="password" placeholder="Confirmer le mot de passe">'}
 <p id="er" class="red"></p><button class="btn" id="go">${has?'Déverrouiller':'Créer'}</button></div>
-${has?'':'<button class="ghost" style="width:100%" id="rest">Restaurer depuis Supabase</button>'}`;
+${has?'':'<button class="ghost" style="width:100%" id="rest">J’ai déjà un compte</button>'}`;
 $('#go').onclick=async()=>{const pw=$('#pw').value;try{if(has){const o=await open_(localStorage.vault,pw);key=o.k;salt=o.s;V=o.v;
  if(sess&&cfg.url){try{const r=await pull();if(r&&JSON.parse(r).u>V.updated){const o2=await open_(r,pw);key=o2.k;salt=o2.s;V=o2.v;localStorage.vault=r;toast('Mis à jour depuis le cloud')}}catch{}}}
  else{if(pw.length<10)throw new Error('10 caractères minimum');if(pw!==$('#pw2').value)throw new Error('Les mots de passe diffèrent');salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(pw,salt);V={items:[],name:$('#nm').value.trim(),updated:0};await save()}
  $('#nav').classList.remove('hid');arm();go('home')}catch(e){$('#er').textContent=e.name==='OperationError'?'Mot de passe incorrect':e.message}};
-const r=$('#rest');if(r)r.onclick=()=>{view='cloud';renderCloud(true)}}
+const r=$('#rest');if(r)r.onclick=()=>{localStorage.removeItem('newVault');renderLogin()}}
 function go(v,a){view=v;arg=a;q='';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v));window.scrollTo(0,0);({home,cats,list,add:()=>edit(null,arg),edit:()=>edit(arg),sec,prof,cloud:()=>renderCloud(false)})[v]()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.go));
 const cnt=c=>c==='fav'?V.items.filter(i=>i.fav).length:V.items.filter(i=>i.cat===c).length;

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://*.supabase.co; img-src 'self' data:">
 <title>MyVault</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#06122e"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#06122e;--card:#0d1f45;--line:#1e3a78;--txt:#fff;--mut:#9fb3d9;--gold:#ffc61a;--blue:#1e7bff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -141,6 +142,7 @@ $('#bk').onclick=()=>restore?renderLock():go('prof');
 const keep=()=>{cfg.url=$('#u').value.trim();cfg.key=$('#k').value.trim();localStorage.cfg=JSON.stringify(cfg)};
 const auth=async s=>{keep();try{await login($('#em').value.trim(),$('#pp').value,s);if(restore){const r=await pull();if(!r)throw new Error('Aucun coffre en ligne');localStorage.vault=r;renderLock();toast('Coffre restauré : déverrouillez-le')}else{await sync(localStorage.vault);go('prof');toast('Synchro activée')}}catch(e){$('#er').textContent=e.message}};
 if(sess)$('#lo').onclick=()=>{sess=null;localStorage.removeItem('sess');renderCloud(restore)};else{$('#in').onclick=()=>auth(false);$('#up').onclick=()=>auth(true)}}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 renderLock();
 </script>
 </body>

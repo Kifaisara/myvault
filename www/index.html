@@ -112,8 +112,8 @@ const logo=n=>`<div class="av" style="background:${PC[[...n].reduce((s,c)=>s+c.c
 const isPl=c=>c==='pwd'||c==='acc',isPlI=i=>isPl(i.cat);
 function platforms(c){const C=CATS[c];const g={};V.items.filter(i=>i.cat===c).forEach(i=>(g[pf(i)]=g[pf(i)]||[]).push(i));
 const draw=()=>{const k=Object.keys(g).filter(n=>n.toLowerCase().includes(q)||g[n].some(match)).sort((a,b)=>a.localeCompare(b));
-$('#l').innerHTML=k.length?k.map(n=>`<div class="row" data-p="${esc(n)}">${logo(n)}<div class="t"><b>${esc(n)}</b><div class="mut">${g[n].length} compte${g[n].length>1?'s':''}</div></div>›</div>`).join(''):'<p class="mut" style="text-align:center;margin-top:30px">Aucune plateforme</p>';
-document.querySelectorAll('#l .row').forEach(r=>r.onclick=()=>go('plat',{c,p:r.dataset.p}))};
+$('#l').innerHTML=k.length?k.map(n=>`<div class="row" data-p="${esc(n)}">${logo(n)}<div class="t"><b>${esc(n)}</b><div class="mut">${g[n].length} compte${g[n].length>1?'s':''}</div></div><button class="ico" data-delp="${esc(n)}" title="Supprimer">🗑️</button>›</div>`).join(''):'<p class="mut" style="text-align:center;margin-top:30px">Aucune plateforme</p>';
+document.querySelectorAll('#l .row').forEach(r=>r.onclick=()=>go('plat',{c,p:r.dataset.p}));document.querySelectorAll('[data-delp]').forEach(x=>x.onclick=async ev=>{ev.stopPropagation();const n=x.dataset.delp,k=g[n].length;if(!confirm('Supprimer définitivement « '+n+' » et ses '+k+' compte(s) ?'))return;const ids=new Set(g[n].map(i=>i.id));V.items=V.items.filter(i=>!ids.has(i.id));await save();toast('Supprimé');platforms(c)})};
 app.innerHTML=`<div class="top"><button class="ico" onclick="go('home')">‹</button><h2 style="flex:1">${C[0]}</h2><button class="plus" onclick="go('add',{c:'${c}'})">+</button></div><input id="s" placeholder="🔍 Rechercher une plateforme…"><div id="l"></div><button class="btn" onclick="go('add',{c:'${c}'})">＋ Ajouter une plateforme</button>`;
 $('#s').oninput=e=>{q=e.target.value.toLowerCase();draw()};draw()}
 function plat(){const{c,p}=arg;const a=V.items.filter(i=>i.cat===c&&pf(i)===p).sort((x,y)=>x.title.localeCompare(y.title));

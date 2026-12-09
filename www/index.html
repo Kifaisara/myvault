@@ -57,7 +57,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let key=null,salt=null,V={items:[],name:'',updated:0},cfg=Object.assign({url:'https://pnmllblrteksuvalgydl.supabase.co',key:'sb_publishable_WfXEnehIa9utbHhHJlAgxQ_stUe3ylE'},JSON.parse(localStorage.cfg||'{}')),view='home',arg=null,lockT=null,q='';
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._);t._=setTimeout(()=>t.style.display='none',1800)}
-async function derive(pw,s){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:310000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function derive(pw,s){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:310000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
 async function seal(){const iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(V)));return JSON.stringify({v:1,s:b64(salt),iv:b64(iv),c:b64(c),u:V.updated})}
 async function open_(blob,pw){const o=JSON.parse(blob);const s=ub64(o.s);const k=await derive(pw,s);const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},k,ub64(o.c));return{k,s,v:JSON.parse(dec.decode(p))}}
 async function save(){V.updated=Date.now();const b=await seal();localStorage.vault=b;sync(b)}
@@ -70,10 +70,11 @@ async function login(email,pw,signup){const r=signup?await sb('/auth/v1/signup',
 async function pull(){await refresh();const r=await sb('/rest/v1/vault?select=data,updated_at&user_id=eq.'+sess.user.id);return r[0]?.data||null}
 async function sync(b){if(!sess||!cfg.url)return;try{await refresh();await sb('/rest/v1/vault?on_conflict=user_id',{m:'POST',h:{Prefer:'resolution=merge-duplicates'},b:{user_id:sess.user.id,data:b,updated_at:new Date().toISOString()}});localStorage.lastSync=Date.now()}catch(e){console.warn(e);toast('Synchro hors ligne')}}
 /* ---- verrouillage ---- */
-function arm(){clearTimeout(lockT);lockT=setTimeout(lock,(cfg.lock||3)*60000)}
+function arm(){clearTimeout(lockT);const ms=(cfg.lock||3)*60000;lockT=setTimeout(lock,ms);if(key)crypto.subtle.exportKey('raw',key).then(k=>sessionStorage.ses=JSON.stringify({k:b64(k),s:b64(salt),e:Date.now()+ms}))}
+async function resume(){try{const o=JSON.parse(sessionStorage.ses||'null');if(!o||Date.now()>o.e||!localStorage.vault)return false;key=await crypto.subtle.importKey('raw',ub64(o.k),'AES-GCM',true,['encrypt','decrypt']);salt=ub64(o.s);const v=JSON.parse(localStorage.vault);V=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(v.iv)},key,ub64(v.c))));$('#nav').classList.remove('hid');arm();go('home');return true}catch{key=null;return false}}
 ['click','keydown','touchstart'].forEach(e=>addEventListener(e,()=>key&&arm()));
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(!key)return;if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>(cfg.lock||3)*60000)lock();else arm()});
-function lock(){key=null;V={items:[]};$('#nav').classList.add('hid');renderLock()}
+function lock(){key=null;sessionStorage.removeItem('ses');V={items:[]};$('#nav').classList.add('hid');renderLock()}
 function gen(n=20){const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*?-_';const r=crypto.getRandomValues(new Uint32Array(n));return[...r].map(x=>a[x%a.length]).join('')}
 function strength(p){let s=0;if(p.length>=12)s++;if(p.length>=16)s++;if(/[a-z]/.test(p)&&/[A-Z]/.test(p))s++;if(/\d/.test(p))s++;if(/[^\w]/.test(p))s++;return s}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copié ✔');setTimeout(()=>navigator.clipboard.writeText('').catch(()=>{}),30000)}catch{toast('Copie impossible')}}
@@ -150,7 +151,7 @@ const auth=async()=>{keep();const em=$('#em').value.trim(),pw=$('#pp').value;try
 try{const ap=await authPw(em,pw);try{await login(em,ap,false)}catch(e){if(!/invalid/i.test(e.message))throw e;await login(em,ap,true)}await sync(localStorage.vault);go('prof');toast('Synchro activée')}catch(e){$('#er').textContent=/registered|already/i.test(e.message)?'Cet e-mail a déjà un compte avec un autre mot de passe':e.message}};
 if(sess)$('#lo').onclick=()=>{sess=null;localStorage.removeItem('sess');renderCloud(restore)};else $('#in').onclick=auth}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-renderLock();
+resume().then(ok=>ok||renderLock());
 </script>
 </body>
 </html>
